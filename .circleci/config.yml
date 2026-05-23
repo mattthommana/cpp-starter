@@ -1,0 +1,97 @@
+version: 2.1
+
+commands:
+  install-deps-gcc:
+    steps:
+      - run:
+          name: Install GCC + build deps
+          command: |
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends \
+              gcc-14 g++-14 cmake ninja-build \
+              libfmt-dev libspdlog-dev catch2 \
+              libcli11-dev libbenchmark-dev
+
+  install-deps-clang:
+    steps:
+      - run:
+          name: Install Clang + build deps
+          command: |
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends \
+              clang-19 cmake ninja-build \
+              libfmt-dev libspdlog-dev catch2 \
+              libcli11-dev libbenchmark-dev
+
+jobs:
+  build-test:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - install-deps-gcc
+      - run:
+          name: Configure (GCC debug)
+          command: cmake --preset unixlike-gcc-debug -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+      - run:
+          name: Build
+          command: cmake --build out/build/unixlike-gcc-debug
+      - run:
+          name: Test
+          command: ctest --preset test-unixlike-gcc-debug
+
+  clang-build-test:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - install-deps-clang
+      - run:
+          name: Configure (Clang debug)
+          command: cmake --preset unixlike-clang-debug -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
+      - run:
+          name: Build
+          command: cmake --build out/build/unixlike-clang-debug
+      - run:
+          name: Test
+          command: ctest --preset test-unixlike-clang-debug
+
+  asan-ubsan:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - install-deps-clang
+      - run:
+          name: Configure (ASan/UBSan)
+          command: cmake --preset unixlike-clang-asan -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
+      - run:
+          name: Build
+          command: cmake --build out/build/unixlike-clang-asan
+      - run:
+          name: Test
+          command: ctest --test-dir out/build/unixlike-clang-asan
+
+  tsan:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - checkout
+      - install-deps-clang
+      - run:
+          name: Configure (TSan)
+          command: cmake --preset unixlike-clang-tsan -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
+      - run:
+          name: Build
+          command: cmake --build out/build/unixlike-clang-tsan
+      - run:
+          name: Test
+          command: ctest --test-dir out/build/unixlike-clang-tsan
+
+workflows:
+  ci:
+    jobs:
+      - build-test
+      - clang-build-test
+      - asan-ubsan
+      - tsan
