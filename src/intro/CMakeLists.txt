@@ -12,3 +12,5 @@ target_link_libraries(
 myproject_configure_linker(intro)
 
 target_include_directories(intro PRIVATE "${CMAKE_BINARY_DIR}/configured_files/include")
+
+install(TARGETS intro RUNTIME DESTINATION bin)

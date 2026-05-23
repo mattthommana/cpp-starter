@@ -1,0 +1,8 @@
+CompileFlags:
+  # Point clangd at the compile_commands.json produced by CMake.
+  # Run: cmake --preset unixlike-clang-debug  (or any preset)
+  # clangd will pick this up automatically from out/build/<preset>/.
+  CompilationDatabase: out/build/unixlike-clang-debug
+
+Diagnostics:
+  UnusedIncludes: Strict

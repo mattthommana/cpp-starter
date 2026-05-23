@@ -1,71 +1,162 @@
-# cmake_template
+# cpp-starter
 
-[![ci](https://github.com/cpp-best-practices/cmake_template/actions/workflows/ci.yml/badge.svg)](https://github.com/cpp-best-practices/cmake_template/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/cpp-best-practices/cmake_template/branch/main/graph/badge.svg)](https://codecov.io/gh/cpp-best-practices/cmake_template)
-[![CodeQL](https://github.com/cpp-best-practices/cmake_template/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/cpp-best-practices/cmake_template/actions/workflows/codeql-analysis.yml)
+Minimal C++ monorepo template using **CMake**, **Nix**, and **direnv**.
 
-## About cmake_template
+## What's included
 
-This is a C++ Best Practices GitHub template for getting up and running with C++ quickly.
+| Feature | Details |
+|---------|---------|
+| Build system | CMake 3.29+, Ninja |
+| Dev environment | Nix flake + direnv (`use flake`) |
+| CI | CircleCI (gcc, clang, ASan/UBSan, TSan jobs) |
+| Sanitizers | ASan, UBSan, TSan, MSan, LSan (platform-dependent defaults) |
+| Static analysis | clang-tidy, cppcheck, include-what-you-use |
+| Security hardening | `_FORTIFY_SOURCE=3`, stack protector, CF protection |
+| Testing | Catch2 v3 (unit, constexpr, relaxed-constexpr) |
+| Coverage | gcovr (HTML + Cobertura) |
+| Docs | Doxygen (opt-in via `-Dmyproject_ENABLE_DOXYGEN=ON`) |
+| Linker choice | `myproject_USER_LINKER_OPTION` (DEFAULT/LLD/GOLD/MOLD/…) |
+| Editor | clangd via `compile_commands.json` · ctags (`ctags -R src/`) |
 
-By default (when building as the top-level project)
+## Repository layout
 
- * Address Sanitizer and Undefined Behavior Sanitizer enabled where possible
- * Warnings as errors
- * clang-tidy and cppcheck static analysis
- * CPM for dependencies
+```
+src/
+  sample_library/         ← example shared/static library
+    include/myproject/    ← public headers (installed to include/)
+    sample_library.cpp
+    CMakeLists.txt
+  intro/                  ← example executable (CLI11 + fmt + spdlog)
+    main.cpp
+    CMakeLists.txt
+test/                     ← Catch2 unit + constexpr tests
+configured_files/         ← CMake-generated config.hpp (version, git SHA)
+cmake/                    ← reusable CMake modules
+.circleci/config.yml      ← CI jobs
+flake.nix                 ← Nix dev shell + package output
+.envrc                    ← direnv hook (`use flake`)
+.clangd                   ← clangd config pointing at compile_commands.json
+```
 
-It includes
+## Getting started
 
- * a basic CLI example
- * examples for fuzz, unit, and constexpr testing
- * large GitHub action testing matrix
- * WebAssembly build support with automatic GitHub Pages deployment
+### 1. Enter the dev environment
 
-**Live Demo:** If you enable GitHub Pages in your project created from this template, you'll have a working example like this:
-- Main: [https://cpp-best-practices.github.io/cmake_template/](https://cpp-best-practices.github.io/cmake_template/)
-- Develop: [https://cpp-best-practices.github.io/cmake_template/develop/](https://cpp-best-practices.github.io/cmake_template/develop/)
+Requires [Nix](https://nixos.org/download/) with flakes enabled and
+[nix-direnv](https://github.com/nix-community/nix-direnv).
 
-The `main` branch deploys to the root, `develop` to `/develop/`, and tags to `/tagname/`.
+```sh
+direnv allow          # first time only — builds the Nix closure
+```
 
-It requires
+Or without direnv:
 
- * cmake
- * a compiler
+```sh
+nix develop
+```
 
+### 2. Configure and build
 
-This project gets you started with a simple example of using FTXUI, which happens to also be a game.
+```sh
+# Debug build with Clang (ASan + UBSan enabled by default)
+cmake --preset unixlike-clang-debug
+cmake --build out/build/unixlike-clang-debug
 
+# Release build with GCC
+cmake --preset unixlike-gcc-release
+cmake --build out/build/unixlike-gcc-release
+```
 
-## Getting Started
+Available presets: `unixlike-{gcc,clang}-{debug,release}`,
+`unixlike-clang-asan`, `unixlike-clang-tsan`.
 
-### Use the GitHub template
-First, click the green `Use this template` button near the top of this page.
-This will take you to GitHub's ['Generate Repository'](https://github.com/cpp-best-practices/cmake_template/generate)
-page.
-Fill in a repository name and short description, and click 'Create repository from template'.
-This will allow you to create a new repository in your GitHub account,
-prepopulated with the contents of this project.
+### 3. Run tests
 
-After creating the project please wait until the cleanup workflow has finished 
-setting up your project and committed the changes.
+```sh
+ctest --preset test-unixlike-clang-debug
+```
 
-Now you can clone the project locally and get to work!
+### 4. Build the Nix package
 
-    git clone https://github.com/<user>/<your_new_repo>.git
+```sh
+nix build             # installs to ./result/bin/intro
+```
 
-## More Details
+### 5. Sanitizer presets
 
- * [Dependency Setup](README_dependencies.md)
- * [Building Details](README_building.md)
- * [Docker](README_docker.md)
+| Preset | Sanitizers |
+|--------|-----------|
+| `unixlike-clang-asan` | AddressSanitizer + UndefinedBehaviorSanitizer |
+| `unixlike-clang-tsan` | ThreadSanitizer |
+
+```sh
+cmake --preset unixlike-clang-asan
+cmake --build out/build/unixlike-clang-asan
+ctest --preset test-unixlike-clang-asan
+```
+
+## CMake options
+
+All options follow the `myproject_` prefix.
+
+| Option | Default (top-level) | Description |
+|--------|--------------------|-|
+| `myproject_ENABLE_HARDENING` | ON | Stack protector, `_FORTIFY_SOURCE=3`, CF protection |
+| `myproject_ENABLE_SANITIZER_ADDRESS` | ON (if supported) | AddressSanitizer |
+| `myproject_ENABLE_SANITIZER_UNDEFINED` | ON (if supported) | UndefinedBehaviorSanitizer |
+| `myproject_ENABLE_SANITIZER_THREAD` | OFF | ThreadSanitizer |
+| `myproject_ENABLE_SANITIZER_MEMORY` | OFF | MemorySanitizer |
+| `myproject_ENABLE_CLANG_TIDY` | ON | clang-tidy |
+| `myproject_ENABLE_CPPCHECK` | ON | cppcheck |
+| `myproject_ENABLE_INCLUDE_WHAT_YOU_USE` | ON | include-what-you-use |
+| `myproject_ENABLE_COVERAGE` | OFF | gcov/llvm-cov instrumentation |
+| `myproject_ENABLE_IPO` | ON | Link-time optimisation |
+| `myproject_ENABLE_CACHE` | ON | ccache |
+| `myproject_ENABLE_DOXYGEN` | OFF | Doxygen docs |
+| `myproject_WARNINGS_AS_ERRORS` | ON | `-Werror` / `/WX` |
+| `BUILD_TESTING` | ON | Catch2 test targets |
+
+## Adding a new component
+
+1. Create `src/<name>/` with a `CMakeLists.txt`.
+2. Add `add_subdirectory(<name>)` in `src/CMakeLists.txt`.
+3. Link `myproject_options` and `myproject_warnings` to inherit build settings.
+4. Add headers under `src/<name>/include/<name>/` for a clean install path.
+
+## Editor integration
+
+### clangd / LSP (Neovim, Vim with CoC/vim-lsp, VS Code)
+
+`compile_commands.json` is written to the build directory automatically.
+The `.clangd` file at the repo root points clangd at the default debug preset.
+To use a different preset update `CompilationDatabase` in `.clangd`, or symlink:
+
+```sh
+ln -sf out/build/unixlike-clang-debug/compile_commands.json compile_commands.json
+```
+
+### ctags
+
+```sh
+ctags -R src/
+```
+
+This generates a `tags` file in the repo root for `:tag` / `<C-]>` navigation.
 
 ## Testing
 
-See [Catch2 tutorial](https://github.com/catchorg/Catch2/blob/master/docs/tutorial.md)
+See the [Catch2 tutorial](https://github.com/catchorg/Catch2/blob/master/docs/tutorial.md).
 
-## Fuzz testing
+Constexpr tests in `test/constexpr_tests.cpp` exercise `factorial_constexpr` at
+compile time via `STATIC_REQUIRE`; `relaxed_constexpr_tests` re-runs them at
+runtime for easier debugging.
 
-See [libFuzzer Tutorial](https://github.com/google/fuzzing/blob/master/tutorial/libFuzzerTutorial.md)
+## Coverage
 
-
+```sh
+cmake --preset unixlike-gcc-debug -Dmyproject_ENABLE_COVERAGE=ON
+cmake --build out/build/unixlike-gcc-debug
+ctest --preset test-unixlike-gcc-debug
+gcovr --config gcovr.cfg
+# report written to out/coverage/index.html
+```
